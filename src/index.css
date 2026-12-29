@@ -1,0 +1,229 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: #faf6ee;
+    color: #2e1e19;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    overflow-x: hidden;
+    background-color: #faf6ee;
+    background-image:
+      radial-gradient(circle at 15% 12%, rgba(234, 208, 210, 0.28) 0%, transparent 40%),
+      radial-gradient(circle at 86% 24%, rgba(233, 207, 139, 0.2) 0%, transparent 42%),
+      radial-gradient(circle at 50% 82%, rgba(239, 227, 202, 0.4) 0%, transparent 48%);
+  }
+}
+
+/* Subtle handmade cotton paper grain overlay */
+.paper-texture {
+  background-image:
+    radial-gradient(rgba(154, 116, 40, 0.055) 0.75px, transparent 0.75px),
+    radial-gradient(rgba(94, 22, 38, 0.03) 0.75px, transparent 0.75px);
+  background-size: 26px 26px;
+  background-position: 0 0, 13px 13px;
+}
+
+/* Metallic gold foil shimmer text */
+.text-gold-foil {
+  background: linear-gradient(
+    115deg,
+    #8d661e 0%,
+    #c69e43 22%,
+    #f3df9e 42%,
+    #c59d40 60%,
+    #8a6319 82%,
+    #d6b35e 100%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: goldShimmer 7s ease-in-out infinite;
+}
+
+.text-gold-foil-bright {
+  background: linear-gradient(
+    110deg,
+    #dfc071 0%,
+    #fff1c2 30%,
+    #d8b35a 55%,
+    #f9e8b3 78%,
+    #c89f42 100%
+  );
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: goldShimmer 6.5s ease-in-out infinite;
+}
+
+@keyframes goldShimmer {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+/* Luxury shimmer sweep on buttons and cards */
+.shimmer-sweep {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-sweep::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%);
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 246, 214, 0.36) 50%,
+    transparent 80%
+  );
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.shimmer-sweep:hover::after {
+  transform: translateX(120%);
+}
+
+/* Delicate temple border line pattern */
+.temple-border-y {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(184, 145, 62, 0.55) 0,
+    rgba(184, 145, 62, 0.55) 8px,
+    transparent 8px,
+    transparent 12px,
+    rgba(94, 22, 38, 0.35) 12px,
+    rgba(94, 22, 38, 0.35) 15px,
+    transparent 15px,
+    transparent 20px
+  );
+  height: 2px;
+}
+
+/* Fine ornate double frame */
+.ornate-card {
+  position: relative;
+  box-shadow:
+    0 24px 60px -22px rgba(59, 14, 24, 0.18),
+    0 4px 16px -6px rgba(154, 116, 40, 0.12),
+    inset 0 0 0 1px rgba(184, 145, 62, 0.28);
+}
+
+/* Floating flower petals keyframes (GPU composited) */
+@keyframes petalDrift {
+  0% {
+    transform: translate3d(0, -12vh, 0) rotate(0deg) rotateY(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--petal-opacity, 0.72);
+  }
+  85% {
+    opacity: var(--petal-opacity, 0.72);
+  }
+  100% {
+    transform: translate3d(var(--petal-sway, 80px), 112vh, 0) rotate(var(--petal-rot, 320deg)) rotateY(220deg);
+    opacity: 0;
+  }
+}
+
+.petal-animate {
+  animation: petalDrift var(--petal-duration, 16s) linear infinite;
+  animation-delay: var(--petal-delay, 0s);
+  will-change: transform, opacity;
+}
+
+@keyframes goldDustFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.8);
+    opacity: 0.15;
+  }
+  50% {
+    transform: translate3d(var(--dust-dx, 14px), -28px, 0) scale(1.25);
+    opacity: 0.85;
+  }
+}
+
+.dust-animate {
+  animation: goldDustFloat var(--dust-duration, 6s) ease-in-out infinite;
+  animation-delay: var(--dust-delay, 0s);
+  will-change: transform, opacity;
+}
+
+@keyframes diyaFlicker {
+  0%, 100% {
+    transform: scale(1) rotate(-1deg);
+    opacity: 0.92;
+  }
+  45% {
+    transform: scale(1.06) rotate(1.2deg);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(0.96) rotate(-0.5deg);
+    opacity: 0.88;
+  }
+}
+
+.diya-flame {
+  animation: diyaFlicker 2.8s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+@keyframes soundBar {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.sound-bar {
+  animation: soundBar 1.1s ease-in-out infinite;
+  transform-origin: bottom;
+}
+
+/* Arch silhouette inspired by classic Indian palace & temple doorways */
+.arch-top {
+  border-top-left-radius: 9999px;
+  border-top-right-radius: 9999px;
+}
+
+/* Custom scrollbar for a refined luxury feel */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f5eee0;
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #c9a44f, #7a5919);
+  border-radius: 999px;
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .petal-animate,
+  .dust-animate,
+  .text-gold-foil,
+  .text-gold-foil-bright,
+  .diya-flame,
+  .sound-bar {
+    animation: none !important;
+  }
+}
