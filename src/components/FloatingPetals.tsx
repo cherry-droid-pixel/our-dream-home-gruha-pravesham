@@ -60,7 +60,7 @@ export const FloatingPetals: React.FC<FloatingPetalsProps> = ({
         petals.map((p) => (
           <span
             key={p.id}
-            className="petal-animate fixed top-0 block rounded-tl-full rounded-br-full rounded-tr-[40%] rounded-bl-[20%]"
+            className="petal-animate absolute top-0 block rounded-tl-full rounded-br-full rounded-tr-[40%] rounded-bl-[20%]"
             style={
               {
                 left: p.left,

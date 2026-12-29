@@ -1,10 +1,14 @@
 /**
  * Pure Web Audio API Indian classical ambient soundscape generator.
- * - Zero external audio dependencies (instant loading, never fails offline)
- * - Soft Tanpura harmonic drone (Sa - Pa - Sa)
- * - Gentle Bansuri / Sitar-inspired Raag Yaman pentatonic notes
- * - Authentic shimmering Indian bronze Temple Bell (Ghanta) chime
+ * Supports both live interactive playback AND recording to a MediaStream
+ * for exporting the Gruha Pravesham video invitation with music + temple bells.
  */
+
+export interface AudioHandle {
+  stream: MediaStream;
+  stop: () => void;
+  playBellAt: (delaySeconds: number, volume?: number) => void;
+}
 
 class IndianAmbientAudio {
   private ctx: AudioContext | null = null;
@@ -17,7 +21,9 @@ class IndianAmbientAudio {
 
   private ensureContext(): AudioContext {
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = 0.0001;
@@ -29,48 +35,50 @@ class IndianAmbientAudio {
     return this.ctx;
   }
 
-  /**
-   * Authentic Indian temple bell (Ghanta) with layered bronze inharmonic partials.
-   */
   public playTempleBell(volume = 0.24): void {
     try {
       const ctx = this.ensureContext();
-      const now = ctx.currentTime;
-
-      const bellBus = ctx.createGain();
-      bellBus.gain.setValueAtTime(volume, now);
-      bellBus.connect(ctx.destination);
-
-      // Bronze temple bell harmonic ratios
-      const baseFreq = 528; // Peaceful auspicious tone
-      const partials = [
-        { ratio: 1.0, amp: 0.45, decay: 4.2 },
-        { ratio: 2.0, amp: 0.24, decay: 3.1 },
-        { ratio: 2.76, amp: 0.16, decay: 2.2 },
-        { ratio: 4.07, amp: 0.1, decay: 1.4 },
-        { ratio: 5.42, amp: 0.05, decay: 0.9 },
-      ];
-
-      partials.forEach((p, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = idx === 0 ? 'sine' : 'triangle';
-        osc.frequency.setValueAtTime(baseFreq * p.ratio, now);
-        // Gentle shimmer vibrato
-        osc.frequency.exponentialRampToValueAtTime(baseFreq * p.ratio * 0.9985, now + p.decay);
-
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(p.amp, now + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + p.decay);
-
-        osc.connect(gain);
-        gain.connect(bellBus);
-        osc.start(now);
-        osc.stop(now + p.decay + 0.08);
-      });
+      this.scheduleBellOnContext(ctx, ctx.destination, ctx.currentTime, volume);
     } catch {
       // Ignore Web Audio blocks before user gesture
     }
+  }
+
+  private scheduleBellOnContext(
+    ctx: AudioContext,
+    dest: AudioNode,
+    startTime: number,
+    volume: number
+  ): void {
+    const bellBus = ctx.createGain();
+    bellBus.gain.setValueAtTime(volume, startTime);
+    bellBus.connect(dest);
+
+    const baseFreq = 528;
+    const partials = [
+      { ratio: 1.0, amp: 0.45, decay: 4.2 },
+      { ratio: 2.0, amp: 0.24, decay: 3.1 },
+      { ratio: 2.76, amp: 0.16, decay: 2.2 },
+      { ratio: 4.07, amp: 0.1, decay: 1.4 },
+      { ratio: 5.42, amp: 0.05, decay: 0.9 },
+    ];
+
+    partials.forEach((p, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = idx === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(baseFreq * p.ratio, startTime);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * p.ratio * 0.9985, startTime + p.decay);
+
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.linearRampToValueAtTime(p.amp, startTime + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + p.decay);
+
+      osc.connect(gain);
+      gain.connect(bellBus);
+      osc.start(startTime);
+      osc.stop(startTime + p.decay + 0.08);
+    });
   }
 
   public startAmbient(): void {
@@ -87,7 +95,7 @@ class IndianAmbientAudio {
     const now = ctx.currentTime;
     this.masterGain.gain.cancelScheduledValues(now);
     this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
-    this.masterGain.gain.linearRampToValueAtTime(0.32, now + 1.8);
+    this.masterGain.gain.linearRampToValueAtTime(0.32, now + 1.4);
   }
 
   public mute(): void {
@@ -96,7 +104,7 @@ class IndianAmbientAudio {
     const now = this.ctx.currentTime;
     this.masterGain.gain.cancelScheduledValues(now);
     this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
-    this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+    this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
   }
 
   public toggle(): boolean {
@@ -112,6 +120,120 @@ class IndianAmbientAudio {
     return this.isPlaying && !this.isMuted;
   }
 
+  /**
+   * Creates an isolated Web Audio graph routed into a MediaStream for MP4/WebM export.
+   */
+  public createRecordingSoundtrack(totalSeconds: number): AudioHandle {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const recCtx = new AudioCtx();
+    const dest = recCtx.createMediaStreamDestination();
+    const master = recCtx.createGain();
+    const start = recCtx.currentTime;
+
+    master.gain.setValueAtTime(0.0001, start);
+    master.gain.linearRampToValueAtTime(0.5, start + 1.5);
+    master.gain.setValueAtTime(0.5, Math.max(start + 1.6, start + totalSeconds - 2.6));
+    master.gain.exponentialRampToValueAtTime(0.0001, start + totalSeconds);
+    master.connect(dest);
+
+    const oscs: OscillatorNode[] = [];
+
+    // Tanpura drone
+    const droneBus = recCtx.createGain();
+    droneBus.gain.value = 0.22;
+    const droneLp = recCtx.createBiquadFilter();
+    droneLp.type = 'lowpass';
+    droneLp.frequency.value = 600;
+    droneBus.connect(droneLp);
+    droneLp.connect(master);
+
+    const droneNotes = [
+      { freq: 138.59, type: 'sawtooth' as OscillatorType, gain: 0.22, detune: -3 },
+      { freq: 138.59, type: 'sine' as OscillatorType, gain: 0.34, detune: 2 },
+      { freq: 207.65, type: 'triangle' as OscillatorType, gain: 0.18, detune: 1.5 },
+      { freq: 277.18, type: 'sine' as OscillatorType, gain: 0.22, detune: -1.5 },
+    ];
+    droneNotes.forEach((n) => {
+      const osc = recCtx.createOscillator();
+      const g = recCtx.createGain();
+      osc.type = n.type;
+      osc.frequency.value = n.freq;
+      osc.detune.value = n.detune;
+      g.gain.value = n.gain;
+      osc.connect(g);
+      g.connect(droneBus);
+      osc.start(start);
+      osc.stop(start + totalSeconds + 0.1);
+      oscs.push(osc);
+    });
+
+    // Scheduled Raag Bhupali Bansuri melody phrases
+    const scale = [277.18, 311.13, 349.23, 415.3, 466.16, 554.37, 622.25, 698.46];
+    const motif = [0, 1, 2, 3, 2, 4, 3, 5, 4, 2, 1, 0, 2, 4, 5, 7, 5, 4, 3, 2, 1, 0];
+    let t = start + 1.4;
+    let idx = 0;
+    while (t < start + totalSeconds - 2.2) {
+      const freq = scale[motif[idx % motif.length]];
+      const dur = 2.4;
+      const osc = recCtx.createOscillator();
+      const ov = recCtx.createOscillator();
+      const lp = recCtx.createBiquadFilter();
+      const g = recCtx.createGain();
+      const ovG = recCtx.createGain();
+
+      osc.type = 'sine';
+      ov.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      ov.frequency.setValueAtTime(freq * 2, t);
+      lp.type = 'lowpass';
+      lp.frequency.value = 1150;
+      ovG.gain.value = 0.08;
+
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.24, t + 0.5);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      osc.connect(lp);
+      ov.connect(ovG);
+      ovG.connect(lp);
+      lp.connect(g);
+      g.connect(master);
+
+      osc.start(t);
+      ov.start(t);
+      osc.stop(t + dur + 0.1);
+      ov.stop(t + dur + 0.1);
+      oscs.push(osc, ov);
+
+      t += 2.35;
+      idx += 1;
+    }
+
+    // Opening & closing temple bells
+    this.scheduleBellOnContext(recCtx, master, start + 0.15, 0.55);
+    this.scheduleBellOnContext(recCtx, master, start + 11.4, 0.36);
+    this.scheduleBellOnContext(recCtx, master, start + Math.max(2, totalSeconds - 6.2), 0.5);
+
+    return {
+      stream: dest.stream,
+      playBellAt: (delaySeconds: number, volume = 0.4) => {
+        this.scheduleBellOnContext(recCtx, master, recCtx.currentTime + delaySeconds, volume);
+      },
+      stop: () => {
+        oscs.forEach((o) => {
+          try {
+            o.stop();
+          } catch {
+            // noop
+          }
+        });
+        void recCtx.close().catch(() => undefined);
+      },
+    };
+  }
+
   private startTanpuraDrone(ctx: AudioContext): void {
     if (!this.masterGain) return;
     this.droneGain = ctx.createGain();
@@ -125,12 +247,11 @@ class IndianAmbientAudio {
     this.droneGain.connect(filter);
     filter.connect(this.masterGain);
 
-    // Classic Indian Tanpura tuning around C#3 / Sa-Pa-Sa
     const droneNotes = [
-      { freq: 138.59, type: 'sawtooth' as OscillatorType, gain: 0.25, detune: -3 }, // Sa low
-      { freq: 138.59, type: 'sine' as OscillatorType, gain: 0.36, detune: 2 },      // Sa warm
-      { freq: 207.65, type: 'triangle' as OscillatorType, gain: 0.18, detune: 1.5 }, // Pa
-      { freq: 277.18, type: 'sine' as OscillatorType, gain: 0.22, detune: -1.5 },   // Sa mid
+      { freq: 138.59, type: 'sawtooth' as OscillatorType, gain: 0.25, detune: -3 },
+      { freq: 138.59, type: 'sine' as OscillatorType, gain: 0.36, detune: 2 },
+      { freq: 207.65, type: 'triangle' as OscillatorType, gain: 0.18, detune: 1.5 },
+      { freq: 277.18, type: 'sine' as OscillatorType, gain: 0.22, detune: -1.5 },
     ];
 
     droneNotes.forEach((n) => {
@@ -141,7 +262,6 @@ class IndianAmbientAudio {
       osc.detune.value = n.detune;
       g.gain.value = n.gain;
 
-      // Subtle breathing LFO
       const lfo = ctx.createOscillator();
       const lfoGain = ctx.createGain();
       lfo.frequency.value = 0.14 + Math.random() * 0.08;
@@ -158,7 +278,6 @@ class IndianAmbientAudio {
   }
 
   private scheduleMelody(): void {
-    // Raag Bhupali / auspicious pentatonic frequencies (Sa Re Ga Pa Dha Sa')
     const scale = [277.18, 311.13, 349.23, 415.3, 466.16, 554.37, 622.25, 698.46];
     let stepIdx = 0;
     const motif = [0, 1, 2, 3, 2, 4, 3, 5, 4, 2, 1, 0];
@@ -170,7 +289,6 @@ class IndianAmbientAudio {
         const freq = scale[motif[stepIdx % motif.length]];
         stepIdx += 1;
 
-        // Soft Bansuri flute-like tone
         const osc = this.ctx.createOscillator();
         const overtone = this.ctx.createOscillator();
         const noteGain = this.ctx.createGain();
